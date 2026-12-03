@@ -32,7 +32,8 @@ class JsonLDHelper
     private static array $_models = [];
 
     /**
-     * Adds BreadcrumbList schema.org markup based on the application view `breadcrumbs` parameter
+     * Adds BreadcrumbList schema.org markup based on the application view `breadcrumbs` parameter. Left out with
+     * fewer than two entries: Google requires at least two, and one entry (the current page) says nothing.
      * @throws \yii\base\InvalidConfigException
      */
     public static function addBreadCrumbList(): void
@@ -45,29 +46,31 @@ class JsonLDHelper
 
         /* @var $breadcrumbList Model */
         $breadcrumbs = ArrayHelper::getValue($view->params, 'breadcrumbs', []);
+        if (!is_array($breadcrumbs) || count($breadcrumbs) < 2) {
+            return;
+        }
         $breadcrumbList = Yii::createObject([
             'class' => 'simialbi\yii2\schemaorg\models\BreadcrumbList'
         ]);
-        if (!empty($breadcrumbs)) {
-            $position = 1;
-            foreach ($breadcrumbs as $breadcrumb) {
-                $listItem = Yii::createObject([
-                    'class' => 'simialbi\yii2\schemaorg\models\ListItem',
-                    'position' => $position++
-                ]);
-                if (is_array($breadcrumb)) {
-                    $listItem->item = [
-                        '@id' => Url::to(ArrayHelper::getValue($breadcrumb, 'url', ''), true),
-                        'name' => ArrayHelper::getValue($breadcrumb, 'label', '')
-                    ];
-                } else {
-                    $listItem->item = [
-                        '@id' => Yii::$app->request->absoluteUrl,
-                        'name' => $breadcrumb
-                    ];
-                }
-                $breadcrumbList->itemListElement[] = $listItem;
+        $position = 1;
+        foreach ($breadcrumbs as $breadcrumb) {
+            /** @var \simialbi\yii2\schemaorg\models\ListItem $listItem */
+            $listItem = Yii::createObject([
+                'class' => 'simialbi\yii2\schemaorg\models\ListItem',
+                'position' => $position++
+            ]);
+            if (is_array($breadcrumb)) {
+                $listItem->item = [
+                    '@id' => Url::to(ArrayHelper::getValue($breadcrumb, 'url', ''), true),
+                    'name' => ArrayHelper::getValue($breadcrumb, 'label', '')
+                ];
+            } else {
+                $listItem->item = [
+                    '@id' => Yii::$app->request->absoluteUrl,
+                    'name' => $breadcrumb
+                ];
             }
+            $breadcrumbList->itemListElement[] = $listItem;
         }
 
         self::add($breadcrumbList);
@@ -84,35 +87,55 @@ class JsonLDHelper
     }
 
     /**
-     * Renders ld+json data
+     * Outputs the ld+json script tag(s) for all queued models and empties the queue.
      *
-     * @param boolean $merge
+     * @param boolean $merge whether to output one script tag with all models in an `@graph` instead of one tag per model
+     *
+     * @return void
      */
     public static function render(bool $merge = false): void
     {
-        if (!empty(self::$_models)) {
-            if ($merge) {
-                $models = array_map(function ($item) {
-                    return $item->toJsonLDArray();
-                }, self::$_models);
-                try {
-                    echo Html::script(Json::encode($models), ['type' => 'application/ld+json']) . "\n";
-                } catch (InvalidArgumentException $e) {
-                    $logger = Yii::$app->log->logger;
-                    $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
-                }
-                self::$_models = [];
-                return;
-            }
-            foreach (self::$_models as $model) {
-                try {
-                    echo Html::script(Json::encode($model->toJsonLDArray()), ['type' => 'application/ld+json']) . "\n";
-                } catch (InvalidArgumentException $e) {
-                    $logger = Yii::$app->log->logger;
-                    $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
-                }
-            }
-            self::$_models = [];
+        echo self::renderString($merge);
+    }
+
+    /**
+     * Returns the ld+json script tag(s) of all queued models and empties the queue.
+     *
+     * @param boolean $merge one script tag with all models in an `@graph` instead of one tag per model
+     *
+     * @return string the script tag(s), each followed by a line break; empty when nothing is queued
+     */
+    public static function renderString(bool $merge = false): string
+    {
+        if (empty(self::$_models)) {
+            return '';
         }
+
+        $data = $merge
+            ? [[
+                '@context' => 'https://schema.org',
+                '@graph' => array_map(function (Model $model): array {
+                    return $model->toArray();
+                }, self::$_models)
+            ]]
+            : array_map(function (Model $model): array {
+                return $model->toJsonLDArray();
+            }, self::$_models);
+        self::$_models = [];
+
+        $html = '';
+        foreach ($data as $item) {
+            try {
+                $html .= Html::script(
+                    Json::encode($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG),
+                    ['type' => 'application/ld+json']
+                ) . "\n";
+            } catch (InvalidArgumentException $e) {
+                $logger = Yii::$app->log->logger;
+                $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
+            }
+        }
+
+        return $html;
     }
 }
