@@ -7,6 +7,7 @@ jobs:
     name: PHP ${{ matrix.php }} on ${{ matrix.os }}
     env:
       extensions: apc, curl, dom, intl, mbstring, mcrypt
+      key: cache-v1
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
