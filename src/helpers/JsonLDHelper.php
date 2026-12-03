@@ -54,6 +54,7 @@ class JsonLDHelper
         ]);
         $position = 1;
         foreach ($breadcrumbs as $breadcrumb) {
+            /** @var \simialbi\yii2\schemaorg\models\ListItem $listItem */
             $listItem = Yii::createObject([
                 'class' => 'simialbi\yii2\schemaorg\models\ListItem',
                 'position' => $position++
@@ -86,9 +87,11 @@ class JsonLDHelper
     }
 
     /**
-     * Renders ld+json data
+     * Outputs the ld+json script tag(s) for all queued models and empties the queue.
      *
-     * @param boolean $merge
+     * @param boolean $merge whether to output one script tag with all models in an `@graph` instead of one tag per model
+     *
+     * @return void
      */
     public static function render(bool $merge = false): void
     {
@@ -123,7 +126,10 @@ class JsonLDHelper
         $html = '';
         foreach ($data as $item) {
             try {
-                $html .= Html::script(self::encode($item), ['type' => 'application/ld+json']) . "\n";
+                $html .= Html::script(
+                    Json::encode($item, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG),
+                    ['type' => 'application/ld+json']
+                ) . "\n";
             } catch (InvalidArgumentException $e) {
                 $logger = Yii::$app->log->logger;
                 $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
@@ -131,19 +137,5 @@ class JsonLDHelper
         }
 
         return $html;
-    }
-
-    /**
-     * Encodes ld+json data for a script tag. `<` and `>` are escaped (`<`, `>`), so a value containing
-     * `</script>` cannot end the script tag; JSON parsers read the escaped characters unchanged.
-     *
-     * @param array $data
-     *
-     * @return string
-     * @throws InvalidArgumentException
-     */
-    public static function encode(array $data): string
-    {
-        return Json::encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
     }
 }

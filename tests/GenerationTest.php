@@ -24,10 +24,10 @@ class GenerationTest extends TestCase
 
         $classes = glob(Yii::getAlias('@runtime/generated/*.php'));
 
-        $this->assertEquals(924, count($classes));
+        $this->assertEquals(930, count($classes));
 
         foreach ($classes as $class) {
-            require $class;
+            require_once $class;
 
             $fqn = 'tests\\schemas\\' . basename($class, '.php');
             $this->assertTrue(class_exists($fqn));

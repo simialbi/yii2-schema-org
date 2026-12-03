@@ -29,3 +29,6 @@ phpunit.phar
 
 tests/runtime
 .phpunit.result.cache
+
+src/models/*.php
+!src/models/Model.php
