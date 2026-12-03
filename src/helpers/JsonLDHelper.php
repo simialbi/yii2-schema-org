@@ -32,7 +32,8 @@ class JsonLDHelper
     private static array $_models = [];
 
     /**
-     * Adds BreadcrumbList schema.org markup based on the application view `breadcrumbs` parameter
+     * Adds BreadcrumbList schema.org markup based on the application view `breadcrumbs` parameter. Left out with
+     * fewer than two entries: Google requires at least two, and one entry (the current page) says nothing.
      * @throws \yii\base\InvalidConfigException
      */
     public static function addBreadCrumbList(): void
@@ -45,29 +46,30 @@ class JsonLDHelper
 
         /* @var $breadcrumbList Model */
         $breadcrumbs = ArrayHelper::getValue($view->params, 'breadcrumbs', []);
+        if (!is_array($breadcrumbs) || count($breadcrumbs) < 2) {
+            return;
+        }
         $breadcrumbList = Yii::createObject([
             'class' => 'simialbi\yii2\schemaorg\models\BreadcrumbList'
         ]);
-        if (!empty($breadcrumbs)) {
-            $position = 1;
-            foreach ($breadcrumbs as $breadcrumb) {
-                $listItem = Yii::createObject([
-                    'class' => 'simialbi\yii2\schemaorg\models\ListItem',
-                    'position' => $position++
-                ]);
-                if (is_array($breadcrumb)) {
-                    $listItem->item = [
-                        '@id' => Url::to(ArrayHelper::getValue($breadcrumb, 'url', ''), true),
-                        'name' => ArrayHelper::getValue($breadcrumb, 'label', '')
-                    ];
-                } else {
-                    $listItem->item = [
-                        '@id' => Yii::$app->request->absoluteUrl,
-                        'name' => $breadcrumb
-                    ];
-                }
-                $breadcrumbList->itemListElement[] = $listItem;
+        $position = 1;
+        foreach ($breadcrumbs as $breadcrumb) {
+            $listItem = Yii::createObject([
+                'class' => 'simialbi\yii2\schemaorg\models\ListItem',
+                'position' => $position++
+            ]);
+            if (is_array($breadcrumb)) {
+                $listItem->item = [
+                    '@id' => Url::to(ArrayHelper::getValue($breadcrumb, 'url', ''), true),
+                    'name' => ArrayHelper::getValue($breadcrumb, 'label', '')
+                ];
+            } else {
+                $listItem->item = [
+                    '@id' => Yii::$app->request->absoluteUrl,
+                    'name' => $breadcrumb
+                ];
             }
+            $breadcrumbList->itemListElement[] = $listItem;
         }
 
         self::add($breadcrumbList);
