@@ -10,6 +10,7 @@ namespace simialbi\yii2\schemaorg;
 use simialbi\yii2\schemaorg\helpers\JsonLDHelper;
 use Yii;
 use yii\base\BootstrapInterface;
+use yii\base\Event;
 use yii\web\View;
 
 /**
@@ -31,12 +32,29 @@ class Module extends \yii\base\Module implements BootstrapInterface
     public bool $autoCreate = false;
 
     /**
-     * @var boolean automatically render ld+json data at the end of body
+     * Render ld+json data at the end of the body
+     */
+    public const POSITION_BODY = 'body';
+
+    /**
+     * Render ld+json data in the head
+     */
+    public const POSITION_HEAD = 'head';
+
+    /**
+     * @var boolean automatically render ld+json data (where: see [[renderPosition]])
      */
     public bool $autoRender = false;
 
     /**
-     * @var boolean merge models into one script tag
+     * @var string where [[autoRender]] puts the ld+json data: [[POSITION_BODY]] (end of body, default) or
+     * [[POSITION_HEAD]]. In the head, the data is added when the page ends, so models added while rendering the
+     * layout and its content are included.
+     */
+    public $renderPosition = self::POSITION_BODY;
+
+    /**
+     * @var boolean merge models into one script tag (one `@graph`)
      */
     public bool $mergeModels = false;
 
@@ -60,7 +78,16 @@ class Module extends \yii\base\Module implements BootstrapInterface
                     JsonLDHelper::addBreadCrumbList();
                 });
             }
-            if ($this->autoRender) {
+            if ($this->autoRender && $this->renderPosition === self::POSITION_HEAD) {
+                // View::endPage() triggers EVENT_END_PAGE after the body is rendered and before the head placeholder
+                // is replaced with renderHeadHtml(), which outputs the meta tags as they are.
+                Yii::$app->view->on(View::EVENT_END_PAGE, function (Event $event) {
+                    $html = JsonLDHelper::renderString($this->mergeModels);
+                    if ($html !== '' && $event->sender instanceof View) {
+                        $event->sender->metaTags['schema-org-ld+json'] = rtrim($html);
+                    }
+                });
+            } elseif ($this->autoRender) {
                 Yii::$app->view->on(View::EVENT_END_BODY, function () {
                     JsonLDHelper::render($this->mergeModels);
                 });

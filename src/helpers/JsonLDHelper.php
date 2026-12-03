@@ -90,29 +90,58 @@ class JsonLDHelper
      */
     public static function render(bool $merge = false): void
     {
-        if (!empty(self::$_models)) {
-            if ($merge) {
-                $models = array_map(function ($item) {
-                    return $item->toJsonLDArray();
-                }, self::$_models);
-                try {
-                    echo Html::script(Json::encode($models), ['type' => 'application/ld+json']) . "\n";
-                } catch (InvalidArgumentException $e) {
-                    $logger = Yii::$app->log->logger;
-                    $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
-                }
-                self::$_models = [];
-                return;
-            }
-            foreach (self::$_models as $model) {
-                try {
-                    echo Html::script(Json::encode($model->toJsonLDArray()), ['type' => 'application/ld+json']) . "\n";
-                } catch (InvalidArgumentException $e) {
-                    $logger = Yii::$app->log->logger;
-                    $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
-                }
-            }
-            self::$_models = [];
+        echo self::renderString($merge);
+    }
+
+    /**
+     * Returns the ld+json script tag(s) of all queued models and empties the queue.
+     *
+     * @param boolean $merge one script tag with all models in an `@graph` instead of one tag per model
+     *
+     * @return string the script tag(s), each followed by a line break; empty when nothing is queued
+     */
+    public static function renderString(bool $merge = false): string
+    {
+        if (empty(self::$_models)) {
+            return '';
         }
+
+        $data = $merge
+            ? [[
+                '@context' => 'https://schema.org',
+                '@graph' => array_map(function (Model $model): array {
+                    return $model->toArray();
+                }, self::$_models)
+            ]]
+            : array_map(function (Model $model): array {
+                return $model->toJsonLDArray();
+            }, self::$_models);
+        self::$_models = [];
+
+        $html = '';
+        foreach ($data as $item) {
+            try {
+                $html .= Html::script(self::encode($item), ['type' => 'application/ld+json']) . "\n";
+            } catch (InvalidArgumentException $e) {
+                $logger = Yii::$app->log->logger;
+                $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
+            }
+        }
+
+        return $html;
+    }
+
+    /**
+     * Encodes ld+json data for a script tag. `<` and `>` are escaped (`<`, `>`), so a value containing
+     * `</script>` cannot end the script tag; JSON parsers read the escaped characters unchanged.
+     *
+     * @param array $data
+     *
+     * @return string
+     * @throws InvalidArgumentException
+     */
+    public static function encode(array $data): string
+    {
+        return Json::encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
     }
 }
