@@ -32,26 +32,16 @@ class Module extends \yii\base\Module implements BootstrapInterface
     public bool $autoCreate = false;
 
     /**
-     * Render ld+json data at the end of the body
-     */
-    public const POSITION_BODY = 'body';
-
-    /**
-     * Render ld+json data in the head
-     */
-    public const POSITION_HEAD = 'head';
-
-    /**
      * @var boolean automatically render ld+json data (where: see [[renderPosition]])
      */
     public bool $autoRender = false;
 
     /**
-     * @var string where [[autoRender]] puts the ld+json data: [[POSITION_BODY]] (end of body, default) or
-     * [[POSITION_HEAD]]. In the head, the data is added when the page ends, so models added while rendering the
+     * @var int where [[autoRender]] puts the ld+json data: [[POS_END]] (end of body, default) or
+     * [[POS_HEAD]]. In the head, the data is added when the page ends, so models added while rendering the
      * layout and its content are included.
      */
-    public $renderPosition = self::POSITION_BODY;
+    public int $renderPosition = View::POS_END;
 
     /**
      * @var boolean merge models into one script tag (one `@graph`)
@@ -78,7 +68,7 @@ class Module extends \yii\base\Module implements BootstrapInterface
                     JsonLDHelper::addBreadCrumbList();
                 });
             }
-            if ($this->autoRender && $this->renderPosition === self::POSITION_HEAD) {
+            if ($this->autoRender && $this->renderPosition === View::POS_END) {
                 // View::endPage() triggers EVENT_END_PAGE after the body is rendered and before the head placeholder
                 // is replaced with renderHeadHtml(), which outputs the meta tags as they are.
                 Yii::$app->view->on(View::EVENT_END_PAGE, function (Event $event) {
