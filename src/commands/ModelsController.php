@@ -238,6 +238,7 @@ class ModelsController extends Controller
                 foreach ($property['types'] as $type) {
                     if (ctype_upper($type[0])) {
                         $class['properties'][$k]['types'][] = 'array';
+                        $class['properties'][$k]['types'][] = 'Model';
                         continue 2;
                     }
                 }
