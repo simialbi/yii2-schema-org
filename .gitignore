@@ -26,8 +26,11 @@ composer.lock
 phpunit.phar
 # local phpunit config
 /phpunit.xml
+# local phpstan config
+/phpstan.neon
 
 tests/runtime
+tools/phpstan/generated
 .phpunit.result.cache
 
 src/models/*.php

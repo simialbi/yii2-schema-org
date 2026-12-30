@@ -23,6 +23,7 @@ class GenerationTest extends TestCase
         $this->assertDirectoryExists(Yii::getAlias('@runtime/generated'));
 
         $classes = glob(Yii::getAlias('@runtime/generated/*.php'));
+        $this->assertIsArray($classes);
 
         $this->assertEquals(930, count($classes));
 
@@ -46,6 +47,7 @@ class GenerationTest extends TestCase
         ]);
 
         $classes = glob(Yii::getAlias('@runtime/generated/*.php'));
+        $this->assertIsArray($classes);
 
         $this->assertEquals(2, count($classes));
         $this->assertFileExists(Yii::getAlias('@runtime/generated/Offer.php'));

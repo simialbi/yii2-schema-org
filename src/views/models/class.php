@@ -1,11 +1,11 @@
 <?php
 
-/** @var $this \yii\web\View */
-/** @var $description string */
-/** @var $className string */
-/** @var $label string */
-/** @var $properties array */
-/** @var $namespace string */
+/** @var \yii\web\View $this */
+/** @var string $description */
+/** @var string $className */
+/** @var string $label */
+/** @var array<string, array{name: string, types: string[], description: string, see: string}> $properties */
+/** @var string $namespace */
 
 echo '<?php' . "\n";
 ?>

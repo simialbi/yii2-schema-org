@@ -16,6 +16,7 @@ use yii\helpers\ArrayHelper;
 use yii\helpers\Html;
 use yii\helpers\Json;
 use yii\helpers\Url;
+use yii\log\Logger;
 
 /**
  * Helper class for registering structured data markup in JSON-LD format
@@ -44,15 +45,17 @@ class JsonLDHelper
 
         $view = Yii::$app->view;
 
-        /* @var $breadcrumbList Model */
         $breadcrumbs = ArrayHelper::getValue($view->params, 'breadcrumbs', []);
         if (!is_array($breadcrumbs) || count($breadcrumbs) < 2) {
             return;
         }
+        /** @var \simialbi\yii2\schemaorg\models\BreadcrumbList $breadcrumbList */
         $breadcrumbList = Yii::createObject([
             'class' => 'simialbi\yii2\schemaorg\models\BreadcrumbList'
         ]);
+        $items = [];
         $position = 1;
+        /** @var string|array{label?: string, url?: string|array<array-key, mixed>, ...<array-key, mixed>} $breadcrumb */
         foreach ($breadcrumbs as $breadcrumb) {
             /** @var \simialbi\yii2\schemaorg\models\ListItem $listItem */
             $listItem = Yii::createObject([
@@ -70,8 +73,9 @@ class JsonLDHelper
                     'name' => $breadcrumb
                 ];
             }
-            $breadcrumbList->itemListElement[] = $listItem;
+            $items[] = $listItem;
         }
+        $breadcrumbList->itemListElement = $items;
 
         self::add($breadcrumbList);
     }
@@ -132,7 +136,7 @@ class JsonLDHelper
                 ) . "\n";
             } catch (InvalidArgumentException $e) {
                 $logger = Yii::$app->log->logger;
-                $logger->log($e->getMessage(), $logger::LEVEL_ERROR);
+                $logger->log($e->getMessage(), Logger::LEVEL_ERROR);
             }
         }
 

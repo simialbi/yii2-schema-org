@@ -23,6 +23,11 @@ use yii\helpers\Json;
  * @author Mehdi Achour <machour@gmail.com>
  *
  * @property \simialbi\yii2\schemaorg\Module $module
+ *
+ * @phpstan-type SchemaReference array{'@id': string}
+ * @phpstan-type SchemaText string|array{'@value': string, '@language'?: string}
+ * @phpstan-type SchemaProperty array{name: string, types: string[], description: string|null, see: string}
+ * @phpstan-type SchemaClass array{properties?: SchemaProperty[], ...<string, mixed>}
  */
 class ModelsController extends Controller
 {
@@ -37,7 +42,7 @@ class ModelsController extends Controller
     public $defaultAction = 'generate';
 
     /**
-     * @var array The schemas requested by the user
+     * @var string[] The schemas requested by the user
      */
     public array $schemas = [];
 
@@ -57,7 +62,7 @@ class ModelsController extends Controller
     public bool $removeOld = false;
 
     /**
-     * @var array Classes not to generate
+     * @var string[] Classes not to generate
      */
     public array $blackList = ['Class', 'Boolean', 'Date', 'DateTime', 'Float', 'Number', 'Text', 'Time'];
 
@@ -103,6 +108,7 @@ class ModelsController extends Controller
         FileHelper::createDirectory(Yii::getAlias('@runtime/cache'), 0777);
 
         if ($this->removeOld) {
+            /** @var string[] $files */
             $files = FileHelper::findFiles($this->folder, ['except' => ['Model.php']]);
             $this->stdout('Clearing old files: found ' . count($files), Console::FG_YELLOW);
             $this->stdout("\n");
@@ -117,6 +123,8 @@ class ModelsController extends Controller
             copy($url, $file);
         }
 
+        /** @var array<string, mixed> $json */
+        // @phpstan-ignore argument.type (an unreadable file fails in Json::decode())
         $json = Json::decode(file_get_contents($file));
         /* Old version
         $schemas = ArrayHelper::remove($json, '@graph', []);
@@ -137,6 +145,7 @@ class ModelsController extends Controller
             $data = ArrayHelper::merge($data, ArrayHelper::index($graphs, null, ['@type']));
         }
         /*/ // @since 3.5
+        /** @var array<int, array{'@id': string, '@type'?: string|string[]}> $graphs */
         $graphs = ArrayHelper::remove($json, '@graph', []);
 
         $data = [];
@@ -152,10 +161,15 @@ class ModelsController extends Controller
         $data = ArrayHelper::merge($data, ArrayHelper::index($graphs, null, ['@type']));
         //*/
 
+        /** @var array<int, array<string, mixed>> $properties */
         $properties = ArrayHelper::remove($data, 'rdf:Property');
-        $classes = ArrayHelper::index(ArrayHelper::remove($data, 'rdfs:Class'), '@id');
+        /** @var array<int, SchemaClass> $classNodes */
+        $classNodes = ArrayHelper::remove($data, 'rdfs:Class');
+        /** @var array<string, SchemaClass> $classes */
+        $classes = ArrayHelper::index($classNodes, '@id');
 
         foreach ($properties as $property) {
+            /** @var SchemaText $label */
             $label = ArrayHelper::remove($property, 'rdfs:label', '');
             if (is_array($label) && isset($label['@value'])) {
                 $label = $label['@value'];
@@ -163,13 +177,18 @@ class ModelsController extends Controller
             if (empty($label)) {
                 continue;
             }
+            /** @var SchemaReference|SchemaReference[] $classUsages */
             $classUsages = ArrayHelper::remove($property, 'schema:domainIncludes', []);
+            /** @var SchemaReference|SchemaReference[]|null $rangeIncludes */
             $rangeIncludes = ArrayHelper::remove($property, 'schema:rangeIncludes');
+            /** @var SchemaText $comment */
             $comment = ArrayHelper::remove($property, 'rdfs:comment', '');
             if (is_array($comment) && isset($comment['@value'])) {
                 $comment = $comment['@value'];
             }
-            $see = str_replace('schema:', 'https://schema.org/', ArrayHelper::remove($property, '@id'));
+            /** @var string $id */
+            $id = ArrayHelper::remove($property, '@id');
+            $see = str_replace('schema:', 'https://schema.org/', $id);
             if ($rangeIncludes === null) {
                 continue;
             }
@@ -178,10 +197,13 @@ class ModelsController extends Controller
             }
             foreach ($classUsages as $className) {
                 if (is_array($className)) {
+                    /** @var string $className */
                     $className = ArrayHelper::remove($className, '@id', $className);
                 }
+                /** @var SchemaProperty[] $classProperties */
+                $classProperties = ArrayHelper::getValue($classes, [$className, 'properties'], []);
                 ArrayHelper::setValue($classes, [$className, 'properties'], array_merge(
-                    ArrayHelper::getValue($classes, [$className, 'properties'], []),
+                    $classProperties,
                     [
                         [
                             'name' => $label,
@@ -200,6 +222,7 @@ class ModelsController extends Controller
             }
         }
 
+        /** @var array<string, SchemaClass> $classes */
         $this->traverseClasses($classes);
 
         if (!empty($this->schemas)) {
@@ -212,7 +235,9 @@ class ModelsController extends Controller
         }
 
         $this->stdout("\n");
+        /** @var SchemaClass $class */
         foreach ($classes as $class) {
+            /** @var SchemaText $label */
             $label = ArrayHelper::remove($class, 'rdfs:label', '');
             if (is_array($label) && isset($label['@value'])) {
                 $label = $label['@value'];
@@ -227,13 +252,16 @@ class ModelsController extends Controller
             $this->stdout($this->namespace . '\\' . $className, Console::FG_YELLOW, Console::BOLD);
             $this->stdout("\n");
 
+            /** @var SchemaText $comment */
             $comment = ArrayHelper::getValue($class, 'rdfs:comment', '');
             if (is_array($comment) && isset($comment['@value'])) {
                 $comment = $comment['@value'];
             }
 
             // Add array type to properties that may be arrays
-            $class['properties'] = ArrayHelper::index(ArrayHelper::getValue($class, 'properties', []), 'name');
+            /** @var SchemaProperty[] $classProperties */
+            $classProperties = ArrayHelper::getValue($class, 'properties', []);
+            $class['properties'] = ArrayHelper::index($classProperties, 'name');
             foreach ($class['properties'] as $k => $property) {
                 foreach ($property['types'] as $type) {
                     if (ctype_upper($type[0])) {
@@ -306,8 +334,8 @@ class ModelsController extends Controller
     /**
      * Traverse all classes and inherit properties from parents
      *
-     * @param array $classes
-     * @param array|null $allClasses
+     * @param array<array-key, SchemaClass|null> $classes
+     * @param array<array-key, SchemaClass|null>|null $allClasses
      * @throws \Exception
      */
     private function traverseClasses(array &$classes, ?array $allClasses = null): void
@@ -317,11 +345,14 @@ class ModelsController extends Controller
         }
 
         foreach ($classes as &$class) {
+            /** @var SchemaReference|SchemaReference[] $parentClasses */
+            // @phpstan-ignore argument.type (null if the parent class is not in the definition file)
             $parentClasses = ArrayHelper::remove($class, 'rdfs:subClassOf', []);
             if (ArrayHelper::isAssociative($parentClasses)) {
                 $parentClasses = [$parentClasses];
             }
 
+            /** @var SchemaReference $parentClass */
             foreach ($parentClasses as $k => $parentClass) {
                 $parentClasses[$k] = ArrayHelper::getValue($allClasses, $parentClass['@id']);
                 if ($parentClass === null) {
@@ -329,11 +360,14 @@ class ModelsController extends Controller
                 }
             }
 
+            /** @var array<int, SchemaClass|null> $parentClasses */
             $this->traverseClasses($parentClasses, $allClasses);
 
             foreach ($parentClasses as $parentClass) {
+                /** @var SchemaClass $class */
                 ArrayHelper::setValue($class, 'properties', ArrayHelper::merge(
                     ArrayHelper::getValue($class, 'properties', []),
+                    // @phpstan-ignore argument.type (null if the parent class is not in the definition file)
                     ArrayHelper::getValue($parentClass, 'properties', [])
                 ));
             }

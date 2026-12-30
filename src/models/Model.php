@@ -31,12 +31,12 @@ class Model extends \yii\base\Model
      * If the model implements the [[Linkable]] interface, the resulting array will also have a `_link` element
      * which refers to a list of links as specified by the interface.
      *
-     * @param array $fields the fields being requested. If empty, all fields as specified by [[fields()]] will be returned.
-     * @param array $expand the additional fields being requested for exporting. Only fields declared in [[extraFields()]]
+     * @param string[] $fields the fields being requested. If empty, all fields as specified by [[fields()]] will be returned.
+     * @param string[] $expand the additional fields being requested for exporting. Only fields declared in [[extraFields()]]
      * will be considered.
      * @param bool $recursive whether to recursively return array representation of embedded objects.
      *
-     * @return array the array representation of the object
+     * @return array<string, mixed> the array representation of the object
      */
     public function toJsonLDArray(array $fields = [], array $expand = [], bool $recursive = true): array
     {
@@ -47,9 +47,14 @@ class Model extends \yii\base\Model
 
     /**
      * {@inheritDoc}
+     *
+     * @param string[] $fields
+     * @param string[] $expand
+     * @return array<string, mixed>
      */
     public function toArray(array $fields = [], array $expand = [], $recursive = true): array
     {
+        /** @var array<string, mixed> $array */
         $array = array_filter(parent::toArray($fields, $expand, $recursive), function ($item) {
             return !is_null($item);
         });
@@ -66,9 +71,12 @@ class Model extends \yii\base\Model
 
     /**
      * {@inheritDoc}
+     *
+     * @return array<array-key, string|callable>
      */
     public function fields(): array
     {
+        /** @var array<string, string|callable> $fields */
         $fields = array_merge(
             parent::fields(),
             [

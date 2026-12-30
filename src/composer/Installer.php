@@ -38,6 +38,7 @@ class Installer
                 $args = array_merge([
                     'vendorPath' => $event->getComposer()->getConfig()->get('vendor-dir')
                 ], (array)$args);
+                // @phpstan-ignore argument.type (the method name comes from composer.json)
                 call_user_func([__CLASS__, $method], $args);
             }
         }
@@ -46,7 +47,13 @@ class Installer
     /**
      * Run model generation action
      *
-     * @param array $config Configuration for model generation
+     * @param array{
+     *     vendorPath: string,
+     *     schemas?: string[],
+     *     namespace?: string,
+     *     folder?: string,
+     *     removeOld?: bool
+     * } $config Configuration for model generation
      *
      * @throws \yii\base\InvalidConfigException
      * @throws \yii\console\Exception
