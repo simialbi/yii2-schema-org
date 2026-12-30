@@ -34,7 +34,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     /**
      * Populates Yii::$app with a new application
      * The application will be destroyed on tearDown() automatically.
-     * @param array $config The application configuration, if needed
+     * @param array<string, mixed> $config The application configuration, if needed
      * @param string $appClass name of the application class to create
      */
     protected function mockApplication(array $config = [], string $appClass = '\yii\console\Application'): void
@@ -53,7 +53,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @param array $config
+     * @param array<string, mixed> $config
      * @param string $appClass
      * @return void
      */

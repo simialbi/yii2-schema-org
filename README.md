@@ -69,8 +69,8 @@ Also add the module `schema` to the bootstrap section of your configuration file
 
 ```php
 <?php
-/* @var $this \yii\web\View */
-/* @var $content string */
+/** @var \yii\web\View $this */
+/** @var string $content */
 use yii\helpers\Html;
 use app\assets\AppAsset;
 use simialbi\yii2\schemaorg\helpers\JsonLDHelper;

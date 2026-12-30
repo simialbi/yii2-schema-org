@@ -1,0 +1,57 @@
+includes:
+    - vendor/mspirkov/yii2-phpstan/extension.neon
+
+parameters:
+    level: max
+
+    treatPhpDocTypesAsCertain: false
+
+    paths:
+        - src/commands
+        - src/composer
+        - src/helpers
+        # not the whole folder: models are generated there by default
+        - src/models/Model.php
+        - src/views
+        - src/Module.php
+        - tests
+        - tools
+
+    excludePaths:
+        analyse:
+            - tools/phpstan/generated (?)
+        analyseAndScan:
+            - tests/runtime (?)
+
+    bootstrapFiles:
+        - vendor/yiisoft/yii2/Yii.php
+
+    mspirkovYii2:
+        enableAllRules: false
+        enableValidationRules: true
+        aliases:
+            '@webroot': tests
+        applicationConfigs:
+            -
+                paths:
+                    - tools/phpstan
+                files:
+                    - tools/phpstan/config.php
+        yiiAppTypes:
+            -
+                paths:
+                    - src/helpers/JsonLDHelper.php
+                type: yii\web\Application
+                nullable: false
+            -
+                paths:
+                    - src/commands
+                    - src/composer
+                type: yii\console\Application
+                nullable: false
+            -
+                paths:
+                    - src/Module.php
+                    - tests
+                type: yii\console\Application|yii\web\Application
+                nullable: false

@@ -27,6 +27,12 @@
     ],
     "minimum-stability": "stable",
     "prefer-stable": true,
+    "scripts": {
+        "phpstan": [
+            "@php tools/phpstan/generate-models.php",
+            "@php vendor/bin/phpstan"
+        ]
+    },
     "require": {
         "php": ">=8.2",
         "yiisoft/yii2": "^2.0.5"
@@ -34,7 +40,9 @@
     "require-dev": {
         "composer/composer": "^2.1.9",
         "yiisoft/yii2-coding-standards": "~2.0",
-        "phpunit/phpunit": "^9.5.21"
+        "phpunit/phpunit": "^9.5.21",
+        "phpstan/phpstan": "^2.4",
+        "mspirkov/yii2-phpstan": "^1.1"
     },
     "config": {
         "process-timeout": 1800,

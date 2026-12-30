@@ -138,6 +138,7 @@ JSONLD;
         ob_start();
         JsonLDHelper::render(true);
         $content = ob_get_clean();
+        $this->assertIsString($content);
 
         $this->assertStringContainsString('"name":"George W. Bush"', trim($content));
         $this->assertStringContainsString('"name":"George Bush"', trim($content));
